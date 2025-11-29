@@ -1,8 +1,12 @@
-const ollama = require('ollama').default;
+const ollama = require("ollama").default;
 
+/**
+ * Embedding service using Ollama
+ * Provides a LangChain-compatible interface
+ */
 class EmbeddingService {
   constructor() {
-    this.model = 'nomic-embed-text';
+    this.model = "nomic-embed-text";
   }
 
   // Generate embedding for a single text
@@ -10,37 +14,40 @@ class EmbeddingService {
     try {
       const response = await ollama.embeddings({
         model: this.model,
-        prompt: text
+        prompt: text,
       });
 
       return response.embedding;
     } catch (error) {
-      console.error('Error generating embedding:', error);
+      console.error("Error generating embedding:", error);
       throw new Error(`Failed to generate embedding: ${error.message}`);
     }
   }
 
   // Generate embeddings for multiple texts
   async generateEmbeddings(texts) {
-    const embeddings = [];
+    try {
+      const embeddings = [];
 
-    for (const text of texts) {
-      const embedding = await this.generateEmbedding(text);
-      embeddings.push(embedding);
+      for (const text of texts) {
+        const embedding = await this.generateEmbedding(text);
+        embeddings.push(embedding);
+      }
+
+      return embeddings;
+    } catch (error) {
+      console.error("Error generating embeddings:", error);
+      throw new Error(`Failed to generate embeddings: ${error.message}`);
     }
-
-    return embeddings;
   }
 
-  // Check if the embedding model is available
-  async checkModel() {
-    try {
-      await ollama.list();
-      return true;
-    } catch (error) {
-      console.error('Ollama is not running or model not found:', error);
-      return false;
-    }
+  // LangChain-compatible methods
+  async embedQuery(text) {
+    return this.generateEmbedding(text);
+  }
+
+  async embedDocuments(texts) {
+    return this.generateEmbeddings(texts);
   }
 }
 

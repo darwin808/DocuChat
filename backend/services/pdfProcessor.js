@@ -1,85 +1,128 @@
-const fs = require("fs").promises;
-const { PDFParse: pdfParse } = require("pdf-parse");
-const embeddingService = require("./embeddingService");
+const { PDFLoader } = require("@langchain/community/document_loaders/fs/pdf");
+const { RecursiveCharacterTextSplitter } = require("@langchain/textsplitters");
 const vectorStore = require("./vectorStore");
 
 class PDFProcessor {
   constructor() {
-    this.chunkSize = 800; // characters per chunk
-    this.chunkOverlap = 200; // overlap between chunks
+    this.textSplitter = new RecursiveCharacterTextSplitter({
+      chunkSize: 800,
+      chunkOverlap: 200,
+      separators: ["\n\n", "\n", ". ", " ", ""],
+    });
   }
 
-  // Extract text from PDF file
-  async extractText(filePath) {
+  // Load and extract text from PDF using LangChain's PDFLoader
+  async loadPDF(filePath) {
     try {
-      const dataBuffer = await fs.readFile(filePath);
-      const parser = new pdfParse({ data: dataBuffer });
-      const result = await parser.getText();
-      return result.text;
+      const loader = new PDFLoader(filePath);
+      const docs = await loader.load();
+      return docs;
     } catch (error) {
-      console.error("Error extracting text from PDF:", error);
-      throw new Error(`Failed to extract text: ${error.message}`);
+      console.error("Error loading PDF:", error);
+      throw new Error(`Failed to load PDF: ${error.message}`);
     }
   }
 
-  // Split text into chunks with overlap
-  splitIntoChunks(text) {
-    const chunks = [];
-    let start = 0;
-
-    while (start < text.length) {
-      const end = start + this.chunkSize;
-      const chunk = text.slice(start, end);
-
-      if (chunk.trim().length > 0) {
-        chunks.push(chunk.trim());
-      }
-
-      start += this.chunkSize - this.chunkOverlap;
+  // Split documents into chunks using RecursiveCharacterTextSplitter
+  async splitDocuments(docs) {
+    try {
+      const chunks = await this.textSplitter.splitDocuments(docs);
+      return chunks;
+    } catch (error) {
+      console.error("Error splitting documents:", error);
+      throw new Error(`Failed to split documents: ${error.message}`);
     }
-
-    return chunks;
   }
 
-  // Process PDF: extract, chunk, embed, and store
+  // Process PDF: load, chunk, and store in vector database
   async processPDF(filePath, fileName) {
     try {
       console.log(`Processing PDF: ${fileName}`);
 
-      // Step 1: Extract text
-      const text = await this.extractText(filePath);
-      console.log(`Extracted ${text.length} characters from PDF`);
+      // Step 1: Load PDF
+      const docs = await this.loadPDF(filePath);
+      console.log(`Loaded ${docs.length} pages from PDF`);
+
+      // Add fileName to metadata
+      docs.forEach((doc) => {
+        doc.metadata.fileName = fileName;
+      });
 
       // Step 2: Split into chunks
-      const chunks = this.splitIntoChunks(text);
+      const chunks = await this.splitDocuments(docs);
       console.log(`Split into ${chunks.length} chunks`);
 
-      // Step 3: Generate embeddings for all chunks
-      console.log("Generating embeddings...");
-      const embeddings = await embeddingService.generateEmbeddings(chunks);
-      console.log(`Generated ${embeddings.length} embeddings`);
-
-      // Step 4: Store in vector store
-      console.log("Storing in vector store...");
-      const documents = chunks.map((chunk, index) => ({
+      // Step 3: Add metadata and prepare for storage
+      const documentsToStore = chunks.map((chunk, index) => ({
         id: `${fileName}-chunk-${index}`,
-        text: chunk,
-        embedding: embeddings[index],
+        text: chunk.pageContent,
+        embedding: null, // LangChain will generate embeddings automatically
         metadata: {
           fileName,
           chunkIndex: index,
           totalChunks: chunks.length,
+          page: chunk.metadata.loc?.pageNumber || chunk.metadata.page || 0,
+          ...chunk.metadata,
         },
       }));
 
-      vectorStore.addDocuments(documents);
-      console.log(`Stored ${documents.length} documents in vector store`);
+      // Step 4: Store in vector store
+      console.log("Storing in vector store and generating embeddings...");
+      await vectorStore.addDocuments(documentsToStore);
+      console.log(`Stored ${documentsToStore.length} documents in vector store`);
 
       return {
         success: true,
         fileName,
         chunksProcessed: chunks.length,
         totalDocuments: vectorStore.getCount(),
+        pages: docs.length,
+      };
+    } catch (error) {
+      console.error("Error processing PDF:", error);
+      throw error;
+    }
+  }
+
+  // Alternative method: Process PDF and return LangChain documents directly
+  async processPDFDirect(filePath, fileName) {
+    try {
+      console.log(`Processing PDF: ${fileName}`);
+
+      // Load and split
+      const loader = new PDFLoader(filePath);
+      const docs = await loader.load();
+
+      // Add fileName to metadata
+      docs.forEach((doc) => {
+        doc.metadata.fileName = fileName;
+      });
+
+      // Split
+      const chunks = await this.textSplitter.splitDocuments(docs);
+
+      console.log(`Loaded and split PDF into ${chunks.length} chunks`);
+
+      // Add chunks directly to vector store (LangChain handles embeddings)
+      await vectorStore.initialize();
+      await vectorStore.getVectorStore().addDocuments(chunks);
+
+      // Update documents count
+      vectorStore.documents.push(
+        ...chunks.map((chunk, index) => ({
+          id: `${fileName}-chunk-${index}`,
+          text: chunk.pageContent,
+          embedding: null,
+          metadata: chunk.metadata,
+        }))
+      );
+
+      return {
+        success: true,
+        fileName,
+        chunksProcessed: chunks.length,
+        totalDocuments: vectorStore.getCount(),
+        pages: docs.length,
       };
     } catch (error) {
       console.error("Error processing PDF:", error);
