@@ -1,0 +1,7 @@
+- user can upload pdf files
+- llm can learn that pdf
+- user can now chat llm and ask anything about the pdf
+- use RAG
+- use js only
+- i have ollama locally what should model i use ?
+- lets plan this 1st dont code yet

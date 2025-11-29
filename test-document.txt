@@ -1,0 +1,20 @@
+SAMPLE COMPANY EMPLOYEE HANDBOOK
+
+Chapter 1: Company Overview
+Our company was founded in 2020 with a mission to revolutionize the tech industry. We specialize in artificial intelligence and machine learning solutions for enterprise clients.
+
+Chapter 2: Work Hours
+Standard work hours are Monday through Friday, 9:00 AM to 5:00 PM. Remote work is available two days per week. Employees must notify their manager 24 hours in advance for remote work days.
+
+Chapter 3: Benefits
+- Health insurance coverage starts after 90 days of employment
+- 15 days of paid vacation per year
+- 10 days of sick leave annually
+- 401(k) matching up to 5% of salary
+- Professional development budget of $2,000 per year
+
+Chapter 4: Code of Conduct
+All employees are expected to maintain professional behavior, respect colleagues, and protect company confidential information. Violation of the code of conduct may result in disciplinary action.
+
+Chapter 5: Leave Policy
+Employees can request time off through the HR portal. Vacation requests should be submitted at least 2 weeks in advance. Sick leave does not require advance notice but employees must notify their manager on the day of absence.
